@@ -17,7 +17,6 @@ function renderDetail(overrides: Partial<EscrowDetailPageProps> = {}) {
     isWrongNetwork: false,
     isConnectingWallet: false,
     walletError: null,
-    isDevPreview: true,
     theme: "dark",
     pendingAction: null,
     txPhase: null,

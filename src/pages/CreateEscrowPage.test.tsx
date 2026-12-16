@@ -56,10 +56,15 @@ describe("CreateEscrowPage (3-step wizard + review)", () => {
     fireEvent.change(screen.getByLabelText("Amount (XLM)"), {
       target: { value: "25.50" },
     });
-    expect(screen.getByText("25.50 XLM")).toBeInTheDocument();
+    expect(screen.getAllByText("25.50 XLM").length).toBeGreaterThanOrEqual(1);
     fireEvent.click(
       screen.getByRole("button", { name: "Continue to deadline" })
     );
+
+    // Vertical stepper shows committed values & lets user jump back to edit
+    expect(screen.getByText("Progress · 3/4")).toBeInTheDocument();
+    expect(screen.getAllByText("GDR4…K7MP").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText("25.50 XLM").length).toBeGreaterThanOrEqual(2);
 
     // Step 3: Deadline
     fireEvent.click(screen.getByLabelText(/^Deadline/));

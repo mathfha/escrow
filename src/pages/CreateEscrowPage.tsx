@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Button } from "../components/Button";
 import { DeadlinePicker } from "../components/DeadlinePicker";
-import { Footer } from "../components/Footer";
+import { EscrowStepper, type StepperItem } from "../components/EscrowStepper";
 import { FormField, getInputClassName } from "../components/FormField";
 import { Header, type ActiveNavRoute } from "../components/Header";
 import { PixelSparkle } from "../components/PixelSparkle";
@@ -35,13 +35,6 @@ import type { WalletStatus } from "../lib/wallet";
 const CUSTOM_TOKEN_VALUE = "__custom__";
 
 type WizardStep = 1 | 2 | 3 | 4;
-
-const WIZARD_STEPS: readonly { step: WizardStep; label: string }[] = [
-  { step: 1, label: "Counterparty" },
-  { step: 2, label: "Asset & amount" },
-  { step: 3, label: "Deadline" },
-  { step: 4, label: "Review" },
-];
 
 function getLocalTimezoneLabel(): string {
   try {
@@ -328,6 +321,42 @@ export function CreateEscrowPage({
     Boolean(walletAddress) &&
     xlmBalance === 0n;
 
+  const stepperItems: readonly StepperItem[] = [
+    {
+      step: 1,
+      label: "Counterparty",
+      caption: "Seller public key",
+      valuePreview: seller.trim() ? truncateAddress(seller.trim()) : null,
+    },
+    {
+      step: 2,
+      label: "Asset & amount",
+      caption: `Token & lock amount`,
+      valuePreview: amountPreview.ok
+        ? formatTokenAmount(
+            amountPreview.value,
+            activeTokenDecimals,
+            activeTokenSymbol
+          )
+        : null,
+    },
+    {
+      step: 3,
+      label: "Deadline",
+      caption: "Refund unlock time",
+      valuePreview:
+        deadlineSecPreview !== null
+          ? formatRelativeDeadline(deadlineSecPreview)
+          : null,
+    },
+    {
+      step: 4,
+      label: "Review & sign",
+      caption: isSubmitting && txPhase ? getTxPhaseLabel(txPhase) : "Confirm on-chain",
+      valuePreview: null,
+    },
+  ];
+
   return (
     <div className="flex min-h-screen flex-col bg-transparent text-text">
       <Header
@@ -344,7 +373,7 @@ export function CreateEscrowPage({
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-7 pb-16 sm:px-6 sm:pt-11 sm:pb-20 lg:px-10"
+        className="relative z-10 mx-auto w-full max-w-[1280px] flex-1 px-4 pt-7 pb-16 sm:px-6 sm:pt-11 sm:pb-20 lg:px-10"
       >
         <div className="flex flex-col gap-6 sm:gap-8">
           {isDevPreview && (
@@ -427,44 +456,19 @@ export function CreateEscrowPage({
             </div>
           </div>
 
-          <ol
-            aria-label="Escrow creation steps"
-            className="grid grid-cols-2 gap-2 sm:grid-cols-4"
-          >
-            {WIZARD_STEPS.map((item) => {
-              const isCurrent = step === item.step;
-              const isCompleted = step > item.step;
-              return (
-                <li key={item.step}>
-                  <button
-                    type="button"
-                    disabled={isSubmitting || item.step > step}
-                    onClick={() => {
-                      if (item.step < step) {
-                        setErrors({});
-                        setStep(item.step);
-                      }
-                    }}
-                    aria-current={isCurrent ? "step" : undefined}
-                    className={`flex w-full items-center gap-2 rounded-full border-[1.5px] px-3.5 py-2.5 text-left font-mono text-[11px] font-bold uppercase tracking-[0.06em] transition-[background-color,border-color,color,box-shadow] duration-[150ms] ease-[cubic-bezier(0.23,1,0.32,1)] ${
-                      isCurrent
-                        ? "border-primary bg-primary text-primary-ink shadow-[0_0_16px_rgba(255,77,166,0.38)]"
-                        : isCompleted
-                          ? "border-primary/80 bg-surface text-accent hover:bg-primary/15"
-                          : "border-border bg-surface/70 text-muted"
-                    }`}
-                  >
-                    <span className="font-mono text-[11px] tabular-nums">
-                      {isCompleted ? "✓" : item.step}
-                    </span>
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[248px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)_356px] xl:gap-7">
+            <div className="lg:sticky lg:top-24">
+              <EscrowStepper
+                steps={stepperItems}
+                currentStep={step}
+                disabled={isSubmitting}
+                onSelectStep={(nextStep) => {
+                  setErrors({});
+                  setStep(nextStep as WizardStep);
+                }}
+              />
+            </div>
 
-          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-8">
             <form
               noValidate
               onSubmit={handleSubmit}
@@ -929,8 +933,6 @@ export function CreateEscrowPage({
           </div>
         </div>
       </main>
-
-      <Footer isDevPreview={isDevPreview} />
 
       {toast && <TxToast toast={toast} onDismiss={onDismissToast} />}
     </div>

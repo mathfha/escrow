@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { EscrowBackdrop } from "./components/EscrowBackdrop";
 import type { EscrowActionKind } from "./components/EscrowInspector";
 import type { ActiveNavRoute } from "./components/Header";
 import type { TxToastData } from "./components/TxToast";
@@ -433,8 +434,12 @@ export function App() {
     void refreshBalance();
   }, [wallet, refreshBalance]);
 
-  if (route.kind === "create") {
-    return (
+  const isSparseBackdrop =
+    route.kind === "dashboard" &&
+    (!wallet.address || (!isLoading && visibleEscrows.length === 0));
+
+  const pageContent =
+    route.kind === "create" ? (
       <CreateEscrowPage
         walletAddress={wallet.address}
         walletStatus={wallet.status}
@@ -459,25 +464,20 @@ export function App() {
         onSubmitEscrow={handleCreateEscrow}
         onDismissToast={() => setToast(null)}
       />
-    );
-  }
-
-  if (route.kind === "detail") {
-    const activeDetail = useDevFixtures
-      ? (escrows.find((item) => item.id === route.id) ?? detailEscrow)
-      : detailEscrow;
-
-    return (
+    ) : route.kind === "detail" ? (
       <EscrowDetailPage
         escrowId={route.id}
-        escrow={activeDetail}
+        escrow={
+          useDevFixtures
+            ? (escrows.find((item) => item.id === route.id) ?? detailEscrow)
+            : detailEscrow
+        }
         isLoading={isFetchingDetail}
         walletAddress={wallet.address}
         walletStatus={wallet.status}
         isWrongNetwork={isWrongNetwork}
         isConnectingWallet={wallet.isConnecting}
         walletError={wallet.error}
-        isDevPreview={useDevFixtures}
         theme={theme}
         pendingAction={pendingAction}
         txPhase={txPhase}
@@ -493,34 +493,38 @@ export function App() {
         onEscrowAction={handleEscrowAction}
         onDismissToast={() => setToast(null)}
       />
+    ) : (
+      <DashboardPage
+        walletAddress={wallet.address}
+        walletStatus={wallet.status}
+        isWrongNetwork={isWrongNetwork}
+        isConnectingWallet={wallet.isConnecting}
+        walletError={wallet.error}
+        xlmBalance={xlmBalance}
+        isDevPreview={useDevFixtures}
+        theme={theme}
+        escrows={visibleEscrows}
+        isLoading={isLoading}
+        loadError={loadError}
+        toast={toast}
+        onToggleTheme={toggleTheme}
+        onNavigate={navigateNav}
+        onConnectWallet={wallet.connect}
+        onDisconnectWallet={wallet.disconnect}
+        onRecheckWallet={handleRecheckWallet}
+        onRefresh={() => void refreshChainEscrows()}
+        onCreateClick={() => navigateRoute({ kind: "create" })}
+        onOpenEscrow={(escrow) =>
+          navigateRoute({ kind: "detail", id: escrow.id })
+        }
+        onDismissToast={() => setToast(null)}
+      />
     );
-  }
 
   return (
-    <DashboardPage
-      walletAddress={wallet.address}
-      walletStatus={wallet.status}
-      isWrongNetwork={isWrongNetwork}
-      isConnectingWallet={wallet.isConnecting}
-      walletError={wallet.error}
-      xlmBalance={xlmBalance}
-      isDevPreview={useDevFixtures}
-      theme={theme}
-      escrows={visibleEscrows}
-      isLoading={isLoading}
-      loadError={loadError}
-      toast={toast}
-      onToggleTheme={toggleTheme}
-      onNavigate={navigateNav}
-      onConnectWallet={wallet.connect}
-      onDisconnectWallet={wallet.disconnect}
-      onRecheckWallet={handleRecheckWallet}
-      onRefresh={() => void refreshChainEscrows()}
-      onCreateClick={() => navigateRoute({ kind: "create" })}
-      onOpenEscrow={(escrow) =>
-        navigateRoute({ kind: "detail", id: escrow.id })
-      }
-      onDismissToast={() => setToast(null)}
-    />
+    <>
+      <EscrowBackdrop theme={theme} prominent={isSparseBackdrop} />
+      {pageContent}
+    </>
   );
 }

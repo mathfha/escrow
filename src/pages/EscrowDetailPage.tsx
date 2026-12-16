@@ -3,7 +3,6 @@ import { Address } from "../components/Address";
 import { Button } from "../components/Button";
 import { ConfirmActionDialog } from "../components/ConfirmActionDialog";
 import type { EscrowActionKind } from "../components/EscrowInspector";
-import { Footer } from "../components/Footer";
 import { Header, type ActiveNavRoute } from "../components/Header";
 import { PixelSparkle } from "../components/PixelSparkle";
 import { StatusBadge } from "../components/StatusBadge";
@@ -31,7 +30,6 @@ export interface EscrowDetailPageProps {
   isWrongNetwork: boolean;
   isConnectingWallet: boolean;
   walletError: string | null;
-  isDevPreview: boolean;
   theme: ThemeMode;
   pendingAction: EscrowActionKind | null;
   txPhase: TxPhase | null;
@@ -57,7 +55,6 @@ export function EscrowDetailPage({
   isWrongNetwork,
   isConnectingWallet,
   walletError,
-  isDevPreview,
   theme,
   pendingAction,
   txPhase,
@@ -137,7 +134,7 @@ export function EscrowDetailPage({
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-7 pb-16 sm:px-6 sm:pt-11 sm:pb-20 lg:px-10"
+        className="relative z-10 mx-auto w-full max-w-[1200px] flex-1 px-4 pt-7 pb-16 sm:px-6 sm:pt-11 sm:pb-20 lg:px-10"
       >
         <div className="flex flex-col gap-6 sm:gap-8">
           {isWrongNetwork && <WalletSetupCard reason="wrong-network" />}
@@ -452,8 +449,6 @@ export function EscrowDetailPage({
           }
         }}
       />
-
-      <Footer isDevPreview={isDevPreview} />
 
       {toast && <TxToast toast={toast} onDismiss={onDismissToast} />}
     </div>

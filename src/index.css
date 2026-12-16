@@ -204,3 +204,32 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
+
+/* Soft radial fade + calm float for the decorative escrow pixel backdrop */
+.escrow-backdrop-mask {
+  -webkit-mask-image: radial-gradient(
+    ellipse 72% 76% at 50% 54%,
+    #000 58%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 72% 76% at 50% 54%,
+    #000 58%,
+    transparent 100%
+  );
+}
+
+@keyframes escrow-backdrop-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+.escrow-backdrop-float {
+  animation: escrow-backdrop-float 9s ease-in-out infinite;
+  will-change: transform;
+}

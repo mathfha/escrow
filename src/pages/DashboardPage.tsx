@@ -3,7 +3,6 @@ import { Button } from "../components/Button";
 import { EscrowGroupList } from "../components/EscrowGroupList";
 import { LockedSummaryCard } from "../components/EscrowInspector";
 import { EscrowEmptyState, EscrowTableSkeleton } from "../components/EscrowTable";
-import { Footer } from "../components/Footer";
 import { Header, type ActiveNavRoute } from "../components/Header";
 import { TxToast, type TxToastData } from "../components/TxToast";
 import { WalletSetupCard } from "../components/WalletSetupCard";
@@ -101,7 +100,7 @@ export function DashboardPage({
 
       <main
         id="main-content"
-        className="mx-auto w-full max-w-[1200px] flex-1 px-4 pt-7 pb-16 sm:px-6 sm:pt-11 sm:pb-20 lg:px-10"
+        className="relative z-10 mx-auto w-full max-w-[1200px] flex-1 px-4 pt-7 pb-16 sm:px-6 sm:pt-11 sm:pb-20 lg:px-10"
       >
         <div className="flex flex-col gap-6 sm:gap-7">
           {isDevPreview && (
@@ -277,8 +276,6 @@ export function DashboardPage({
           )}
         </div>
       </main>
-
-      <Footer isDevPreview={isDevPreview} />
 
       {toast && <TxToast toast={toast} onDismiss={onDismissToast} />}
     </div>

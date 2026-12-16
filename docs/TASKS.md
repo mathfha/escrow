@@ -33,7 +33,7 @@ Berurutan. Satu task selesai dan dites, baru lanjut.
 - [x] Error mapping, loading, empty state
 
 ## Fase 4: Penutup
-- [ ] Tes end-to-end di testnet
+- [x] Tes end-to-end di testnet
 - [x] README: cara jalanin dari nol
 - [ ] Deploy frontend
 - [ ] Screenshot / video demo buat portofolio

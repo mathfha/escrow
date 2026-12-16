@@ -102,12 +102,10 @@ export function Header({
               Escrow
             </a>
 
-            {isWrongNetwork ? (
+            {isWrongNetwork && (
               <span className="inline-flex shrink-0 items-center rounded-full border border-danger bg-danger px-2.5 py-0.5 font-mono text-[11px] leading-[14px] font-bold uppercase tracking-[0.08em] text-white">
                 Wrong network
               </span>
-            ) : (
-              <span className="y2k-pill-white shrink-0">Testnet</span>
             )}
           </div>
 
