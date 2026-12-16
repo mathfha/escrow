@@ -277,7 +277,7 @@ export function DeadlinePicker({
         <div
           role="dialog"
           aria-label="Select deadline"
-          className="y2k-card absolute bottom-full left-0 z-40 mb-2 w-full p-4 shadow-[0_14px_36px_-4px_rgba(0,0,0,0.7),0_0_24px_rgba(255,77,166,0.25)] sm:w-[332px]"
+          className="y2k-card absolute top-full left-0 z-40 mt-2 w-full p-4 shadow-[0_14px_36px_-4px_rgba(0,0,0,0.7),0_0_24px_rgba(255,77,166,0.25)] sm:w-[332px]"
         >
           <div className="flex flex-wrap gap-1.5 border-b border-border pb-3">
             {QUICK_PRESETS.map((preset) => (

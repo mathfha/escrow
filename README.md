@@ -150,7 +150,6 @@ escrow/
 │   ├── hooks/                  # Freighter wallet & theme hooks
 │   ├── components/             # UI components, confirmation dialog, tx progress
 │   └── pages/                  # Dashboard, 3-step Create wizard, /escrow/:id detail
-├── docs/                       # PRD, CONTRACT_SPEC, DESIGN, TASKS
 └── .env.example                # Testnet contract ID & RPC template
 ```
 

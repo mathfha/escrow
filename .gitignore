@@ -8,8 +8,10 @@ node_modules/
 target/
 contracts/*/test_snapshots/
 
-# Local AI agent skills
+# Local AI agent skills, planning docs & local demo videos
 .agents/
+/docs/
+/videos/
 
 # OS & editor files
 .DS_Store
