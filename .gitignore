@@ -1,0 +1,16 @@
+# Dependencies & root build output (frontend)
+node_modules/
+/dist/
+.env
+.env.local
+
+# Rust / Soroban build artifacts & test snapshots
+target/
+contracts/*/test_snapshots/
+
+# Local AI agent skills
+.agents/
+
+# OS & editor files
+.DS_Store
+*.swp

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#FFF5FA" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#09080C" media="(prefers-color-scheme: dark)" />
+    <title>ESCROW // Stellar Testnet</title>
+    <script>
+      (function () {
+        try {
+          var q = new URLSearchParams(window.location.search).get("theme");
+          var saved = q === "dark" || q === "light" ? q : localStorage.getItem("escrow-theme");
+          if (saved === "light") {
+            document.documentElement.classList.remove("dark");
+          } else {
+            document.documentElement.classList.add("dark");
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-bg text-text font-sans antialiased selection:bg-primary selection:text-primary-ink">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

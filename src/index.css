@@ -1,0 +1,206 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --bg: #FFF5FA;
+  --surface: #FFFFFF;
+  --surface-alt: #FFE2F0;
+  --surface-hover: #FFF0F7;
+  --border: #F2A3CA;
+  --border-strong: #D61F7C;
+  --text: #09080C;
+  --muted: #5C344A;
+  --primary: #FF4DA6;
+  --primary-hover: #FF66B2;
+  --primary-ink: #09080C;
+  --moss: #FF4DA6;
+  --moss-end: #FF66B2;
+  --moss-ink: #09080C;
+  --moss-accent: #2B081B;
+  --moss-border: rgba(9, 8, 12, 0.2);
+  --accent: #C2186B;
+  --funded: #C2186B;
+  --released: #09080C;
+  --refunded: #5C344A;
+  --danger: #B80F48;
+  --scanline: rgba(255, 77, 166, 0.045);
+  --glow-a: rgba(255, 77, 166, 0.14);
+  --glow-b: rgba(255, 102, 178, 0.1);
+  --card-border: rgba(214, 31, 124, 0.72);
+  --card-glow: rgba(255, 77, 166, 0.22);
+  --pixel-shadow: #FF4DA6;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #09080C;
+  --surface: #110E14;
+  --surface-alt: #1C1522;
+  --surface-hover: #18121E;
+  --border: #4A1C37;
+  --border-strong: #FF66B2;
+  --text: #FFFFFF;
+  --muted: #D8B8CC;
+  --primary: #FF4DA6;
+  --primary-hover: #FF66B2;
+  --primary-ink: #09080C;
+  --moss: #FF4DA6;
+  --moss-end: #FF66B2;
+  --moss-ink: #09080C;
+  --moss-accent: #2B081B;
+  --moss-border: rgba(9, 8, 12, 0.22);
+  --accent: #FF66B2;
+  --funded: #FF66B2;
+  --released: #FFFFFF;
+  --refunded: #D8B8CC;
+  --danger: #FF3366;
+  --scanline: rgba(255, 77, 166, 0.04);
+  --glow-a: rgba(255, 77, 166, 0.14);
+  --glow-b: rgba(255, 102, 178, 0.11);
+  --card-border: rgba(255, 77, 166, 0.85);
+  --card-glow: rgba(255, 77, 166, 0.26);
+  --pixel-shadow: #FF4DA6;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-alt: var(--surface-alt);
+  --color-surface-hover: var(--surface-hover);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-ink: var(--primary-ink);
+  --color-moss: var(--moss);
+  --color-moss-ink: var(--moss-ink);
+  --color-moss-accent: var(--moss-accent);
+  --color-moss-border: var(--moss-border);
+  --color-accent: var(--accent);
+  --color-funded: var(--funded);
+  --color-released: var(--released);
+  --color-refunded: var(--refunded);
+  --color-danger: var(--danger);
+
+  --font-display: "Silkscreen", ui-monospace, monospace;
+  --font-serif: "Silkscreen", ui-monospace, monospace;
+  --font-sans: "Space Mono", ui-monospace, monospace;
+  --font-mono: "Space Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    overflow-x: clip;
+    background-color: var(--bg);
+    background-image:
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 2px,
+        var(--scanline) 2px,
+        var(--scanline) 4px
+      ),
+      radial-gradient(640px circle at 12% 8%, var(--glow-a), transparent 65%),
+      radial-gradient(560px circle at 88% 84%, var(--glow-b), transparent 68%);
+    background-attachment: fixed;
+  }
+
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="row"][tabindex="0"] {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Chunky bitmap display shadow for titles, logo, and key figures */
+.pixel-display {
+  font-family: var(--font-display);
+  text-shadow: 2px 2px 0px var(--pixel-shadow);
+}
+
+.pixel-display-dark {
+  font-family: var(--font-display);
+  text-shadow: 2px 2px 0px rgba(255, 255, 255, 0.35);
+}
+
+/* Primary jet-black card with crisp 1.5px neon-pink border and soft hover/focus glow */
+.y2k-card {
+  border-radius: 1rem;
+  border: 1.5px solid var(--card-border);
+  background-color: var(--surface);
+  transition: border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+}
+
+.y2k-card:hover,
+.y2k-card:focus-within {
+  border-color: var(--primary-hover);
+  box-shadow: 0 0 24px -4px var(--card-glow);
+}
+
+/* Color-blocked vibrant bubblegum pink summary / highlight surface */
+.y2k-highlight {
+  position: relative;
+  border-radius: 1rem;
+  border: 1.5px solid #FF99CC;
+  background: linear-gradient(135deg, var(--moss) 0%, var(--moss-end) 100%);
+  color: var(--moss-ink);
+  box-shadow: 0 0 28px -8px rgba(255, 77, 166, 0.35);
+}
+
+/* Pure white pill badge on pink or jet-black surfaces */
+.y2k-pill-white {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 9999px;
+  background-color: #FFFFFF;
+  color: #09080C;
+  padding: 0.1875rem 0.625rem;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
