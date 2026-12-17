@@ -24,6 +24,7 @@ import {
   mapContractError,
   submitCreateEscrow,
   submitEscrowAction,
+  triggerBackendSync,
 } from "./lib/escrowClient";
 import { formatEscrowId } from "./lib/format";
 import { CreateEscrowPage } from "./pages/CreateEscrowPage";
@@ -325,6 +326,7 @@ export function App() {
         input,
         handlePhase
       );
+      await triggerBackendSync();
       await Promise.all([refreshChainEscrows(), refreshDetailEscrow(id)]);
       navigateRoute({ kind: "detail", id });
       setToast({
@@ -403,6 +405,7 @@ export function App() {
         action,
         handlePhase
       );
+      await triggerBackendSync();
       await Promise.all([
         refreshChainEscrows(),
         refreshDetailEscrow(escrow.id),

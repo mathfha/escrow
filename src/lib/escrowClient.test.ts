@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { TESTNET_TOKENS, type EscrowRecord } from "./escrow";
 import {
+  fetchEscrowByIdFromApi,
+  fetchEscrowsFromApi,
+  mapApiEscrowToRecord,
   mapChainEscrowToRecord,
   mapContractError,
   scanEscrowsInBatches,
+  triggerBackendSync,
 } from "./escrowClient";
 
 describe("mapContractError", () => {
@@ -114,5 +118,80 @@ describe("scanEscrowsInBatches", () => {
     expect(result.map((r) => r.id)).toEqual([3n, 1n]);
     // Batch 1: [1n, 2n], Batch 2: [3n, 4n (null -> stop)] -> only 4 calls, not 20
     expect(loadById).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("backend indexer REST client", () => {
+  const BUYER = "GABC2X7Q4L5N3P7V2W6Y4B7C2D5F7H7J2K4M6N7P2Q2R4S6T7U2AX7QD";
+  const SELLER = "GDR4M2X7Q5L5N3P7V2W6Y4B7C2D5F7H7J2K4M6N7P2Q2R4S6T7U2K7MP";
+
+  it("maps API string numbers into exact bigint without precision loss", () => {
+    const xlm = TESTNET_TOKENS.find((t) => t.symbol === "XLM")!;
+    const record = mapApiEscrowToRecord({
+      id: "105",
+      buyer: BUYER,
+      seller: SELLER,
+      token: xlm.address,
+      amount: "90071992547409930000000",
+      deadline: "2000000000",
+      status: "Funded",
+    });
+
+    expect(record.id).toBe(105n);
+    expect(record.amount).toBe(90_071_992_547_409_930_000_000n);
+    expect(record.deadline).toBe(2_000_000_000n);
+    expect(record.tokenSymbol).toBe("XLM");
+  });
+
+  it("fetches wallet escrows, single escrow (including 404), and triggers sync", async () => {
+    const xlm = TESTNET_TOKENS.find((t) => t.symbol === "XLM")!;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/api/escrows/sync") && init?.method === "POST") {
+        return new Response(JSON.stringify({ total_on_chain: 105 }), { status: 200 });
+      }
+      if (url.includes("/api/escrows?wallet=")) {
+        return new Response(
+          JSON.stringify({
+            escrows: [
+              {
+                id: "105",
+                buyer: BUYER,
+                seller: SELLER,
+                token: xlm.address,
+                amount: "10000000",
+                deadline: "2000000000",
+                status: "Funded",
+              },
+            ],
+            total: 1,
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.endsWith("/api/escrows/999")) {
+        return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
+      }
+      return new Response("unexpected", { status: 500 });
+    });
+
+    const escrows = await fetchEscrowsFromApi(BUYER, {
+      baseUrl: "http://localhost:3001",
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(escrows).toHaveLength(1);
+    expect(escrows[0]!.id).toBe(105n);
+
+    const missing = await fetchEscrowByIdFromApi(999n, {
+      baseUrl: "http://localhost:3001",
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(missing).toBeNull();
+
+    const synced = await triggerBackendSync({
+      baseUrl: "http://localhost:3001",
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(synced).toBe(true);
   });
 });

@@ -3,6 +3,9 @@ node_modules/
 /dist/
 .env
 .env.local
+*.db
+*.db-shm
+*.db-wal
 
 # Rust / Soroban build artifacts & test snapshots
 target/

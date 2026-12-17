@@ -28,6 +28,10 @@ export const TESTNET_RPC_URL =
 export const ESCROW_CONTRACT_ID =
   import.meta.env.VITE_ESCROW_CONTRACT_ID || "";
 
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || ""
+).replace(/\/+$/, "");
+
 const MAX_ESCROW_SCAN = 100n;
 const SCAN_BATCH_SIZE = 10;
 const DUMMY_SOURCE_ACCOUNT =
@@ -110,24 +114,129 @@ export function mapContractError(error: unknown): string {
   return raw || "Transaction failed.";
 }
 
+export interface ApiEscrowDto {
+  id: string;
+  buyer: string;
+  seller: string;
+  token: string;
+  amount: string;
+  deadline: string;
+  status: EscrowStatus;
+}
+
+function buildRecordFromFields(fields: {
+  id: bigint;
+  buyer: string;
+  seller: string;
+  token: string;
+  amount: bigint;
+  deadline: bigint;
+  status: EscrowStatus;
+}): EscrowRecord {
+  const tokenMeta = TESTNET_TOKENS.find((item) => item.address === fields.token);
+
+  return {
+    id: fields.id,
+    buyer: fields.buyer,
+    seller: fields.seller,
+    token: fields.token,
+    tokenSymbol: tokenMeta?.symbol ?? "TOKEN",
+    tokenDecimals: tokenMeta?.decimals ?? 7,
+    amount: fields.amount,
+    deadline: fields.deadline,
+    status: fields.status,
+  };
+}
+
 export function mapChainEscrowToRecord(
   id: bigint,
   chain: ChainEscrow
 ): EscrowRecord {
-  const tokenMeta = TESTNET_TOKENS.find((item) => item.address === chain.token);
-  const status: EscrowStatus = chain.status.tag;
-
-  return {
+  return buildRecordFromFields({
     id,
     buyer: chain.buyer,
     seller: chain.seller,
     token: chain.token,
-    tokenSymbol: tokenMeta?.symbol ?? "TOKEN",
-    tokenDecimals: tokenMeta?.decimals ?? 7,
     amount: chain.amount,
     deadline: chain.deadline,
-    status,
-  };
+    status: chain.status.tag,
+  });
+}
+
+export function mapApiEscrowToRecord(dto: ApiEscrowDto): EscrowRecord {
+  return buildRecordFromFields({
+    id: BigInt(dto.id),
+    buyer: dto.buyer,
+    seller: dto.seller,
+    token: dto.token,
+    amount: BigInt(dto.amount),
+    deadline: BigInt(dto.deadline),
+    status: dto.status,
+  });
+}
+
+function resolveApiBaseUrl(explicitBaseUrl?: string): string | null {
+  if (explicitBaseUrl !== undefined) {
+    return explicitBaseUrl.replace(/\/+$/, "");
+  }
+  if (API_BASE_URL) return API_BASE_URL;
+  if (import.meta.env.DEV && import.meta.env.MODE !== "test") return "";
+  return null;
+}
+
+export async function fetchEscrowsFromApi(
+  walletAddress: string,
+  options: { baseUrl?: string; fetchImpl?: typeof fetch; limit?: number } = {}
+): Promise<EscrowRecord[]> {
+  const baseUrl = resolveApiBaseUrl(options.baseUrl);
+  if (baseUrl === null) {
+    throw new Error("Backend API is not configured.");
+  }
+  const fetchFn = options.fetchImpl ?? fetch;
+  const limit = options.limit ?? 200;
+  const url = `${baseUrl}/api/escrows?wallet=${encodeURIComponent(walletAddress)}&limit=${limit}`;
+
+  const res = await fetchFn(url);
+  if (!res.ok) {
+    throw new Error(`Indexer API returned HTTP ${res.status}`);
+  }
+  const payload = (await res.json()) as { escrows?: ApiEscrowDto[] };
+  if (!Array.isArray(payload.escrows)) {
+    throw new Error("Unexpected indexer API response.");
+  }
+  return payload.escrows.map(mapApiEscrowToRecord);
+}
+
+export async function fetchEscrowByIdFromApi(
+  id: bigint,
+  options: { baseUrl?: string; fetchImpl?: typeof fetch } = {}
+): Promise<EscrowRecord | null> {
+  const baseUrl = resolveApiBaseUrl(options.baseUrl);
+  if (baseUrl === null) {
+    throw new Error("Backend API is not configured.");
+  }
+  const fetchFn = options.fetchImpl ?? fetch;
+  const res = await fetchFn(`${baseUrl}/api/escrows/${id.toString()}`);
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    throw new Error(`Indexer API returned HTTP ${res.status}`);
+  }
+  const dto = (await res.json()) as ApiEscrowDto;
+  return mapApiEscrowToRecord(dto);
+}
+
+export async function triggerBackendSync(
+  options: { baseUrl?: string; fetchImpl?: typeof fetch } = {}
+): Promise<boolean> {
+  const baseUrl = resolveApiBaseUrl(options.baseUrl);
+  if (baseUrl === null) return false;
+  const fetchFn = options.fetchImpl ?? fetch;
+  try {
+    const res = await fetchFn(`${baseUrl}/api/escrows/sync`, { method: "POST" });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 function createBindingsClient(publicKey?: string): EscrowBindingsClient {
@@ -215,6 +324,12 @@ export async function fetchEscrowById(
   id: bigint,
   publicKey?: string
 ): Promise<EscrowRecord | null> {
+  try {
+    return await fetchEscrowByIdFromApi(id);
+  } catch {
+    // Fallback ke Soroban RPC langsung bila backend indexer belum dijalankan.
+  }
+
   const client = createBindingsClient(publicKey);
   const assembled = await client.get_escrow({ id });
   if (assembled.result.isErr()) {
@@ -226,6 +341,12 @@ export async function fetchEscrowById(
 export async function fetchMyEscrows(
   walletAddress: string
 ): Promise<EscrowRecord[]> {
+  try {
+    return await fetchEscrowsFromApi(walletAddress);
+  } catch {
+    // Fallback ke scan batch RPC langsung bila backend indexer belum dijalankan.
+  }
+
   const client = createBindingsClient(walletAddress);
   return scanEscrowsInBatches(async (id) => {
     const assembled = await client.get_escrow({ id });
