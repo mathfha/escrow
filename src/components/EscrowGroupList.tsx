@@ -3,9 +3,9 @@ import { getCounterparty, getUserRole, type EscrowRecord } from "../lib/escrow";
 import { groupEscrows } from "../lib/escrowGroups";
 import {
   formatDeadline,
+  formatEscrowAmount,
   formatEscrowId,
   formatRelativeDeadline,
-  formatTokenAmount,
   isDeadlinePassed,
 } from "../lib/format";
 import { Address } from "./Address";
@@ -79,11 +79,7 @@ function EscrowRowItem({ escrow, walletAddress, onOpen }: EscrowRowItemProps) {
 
       <div className="flex items-center justify-between gap-4 sm:justify-end">
         <span className="pixel-display text-[15px] font-bold whitespace-nowrap tabular-nums text-text sm:text-[16px]">
-          {formatTokenAmount(
-            escrow.amount,
-            escrow.tokenDecimals,
-            escrow.tokenSymbol
-          )}
+          {formatEscrowAmount(escrow)}
         </span>
         <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-accent transition-transform duration-[150ms] ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5">
           <span>View</span>

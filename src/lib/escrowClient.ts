@@ -19,6 +19,7 @@ import {
   type CreateEscrowInput,
   type EscrowRecord,
   type EscrowStatus,
+  type TokenMeta,
   type TxPhase,
 } from "./escrow";
 
@@ -32,6 +33,8 @@ const MAX_ESCROW_SCAN = 100n;
 const SCAN_BATCH_SIZE = 10;
 const DUMMY_SOURCE_ACCOUNT =
   "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+const MAX_TOKEN_DECIMALS = 38;
+const tokenMetadataCache = new Map<string, Promise<TokenMeta>>();
 
 const CONTRACT_ERROR_MESSAGES: Readonly<Record<number, string>> = {
   1: "Escrow not found on-chain.",
@@ -122,12 +125,86 @@ export function mapChainEscrowToRecord(
     buyer: chain.buyer,
     seller: chain.seller,
     token: chain.token,
-    tokenSymbol: tokenMeta?.symbol ?? "TOKEN",
-    tokenDecimals: tokenMeta?.decimals ?? 7,
+    tokenSymbol: tokenMeta?.symbol ?? "Unknown token",
+    tokenDecimals: tokenMeta?.decimals ?? null,
     amount: chain.amount,
     deadline: chain.deadline,
     status,
   };
+}
+
+export async function readTokenMetadata(
+  tokenAddress: string,
+  readOnlyCall: (
+    address: string,
+    method: "decimals" | "symbol"
+  ) => Promise<unknown> = simulateTokenMethod
+): Promise<TokenMeta> {
+  const [rawDecimals, rawSymbol] = await Promise.all([
+    readOnlyCall(tokenAddress, "decimals"),
+    readOnlyCall(tokenAddress, "symbol"),
+  ]);
+  const decimals =
+    typeof rawDecimals === "bigint" ? Number(rawDecimals) : rawDecimals;
+  const symbol = typeof rawSymbol === "string" ? rawSymbol.trim() : "";
+
+  if (
+    typeof decimals !== "number" ||
+    !Number.isSafeInteger(decimals) ||
+    decimals < 0 ||
+    decimals > MAX_TOKEN_DECIMALS
+  ) {
+    throw new Error(
+      `Token ${tokenAddress} returned unsupported decimals metadata.`
+    );
+  }
+  if (!symbol) {
+    throw new Error(`Token ${tokenAddress} returned an empty symbol.`);
+  }
+
+  return { address: tokenAddress, symbol, decimals };
+}
+
+export async function fetchTokenMetadata(
+  tokenAddress: string,
+  readOnlyCall?: (
+    address: string,
+    method: "decimals" | "symbol"
+  ) => Promise<unknown>
+): Promise<TokenMeta> {
+  const preset = TESTNET_TOKENS.find((item) => item.address === tokenAddress);
+  if (preset) return preset;
+
+  const cached = tokenMetadataCache.get(tokenAddress);
+  if (cached) return cached;
+
+  const request = readTokenMetadata(tokenAddress, readOnlyCall);
+  tokenMetadataCache.set(tokenAddress, request);
+  try {
+    return await request;
+  } catch (error) {
+    if (tokenMetadataCache.get(tokenAddress) === request) {
+      tokenMetadataCache.delete(tokenAddress);
+    }
+    throw error;
+  }
+}
+
+export async function attachTokenMetadata(
+  record: EscrowRecord,
+  loadMetadata: (tokenAddress: string) => Promise<TokenMeta> = fetchTokenMetadata
+): Promise<EscrowRecord> {
+  if (record.tokenDecimals !== null) return record;
+  try {
+    const metadata = await loadMetadata(record.token);
+    return {
+      ...record,
+      tokenSymbol: metadata.symbol,
+      tokenDecimals: metadata.decimals,
+    };
+  } catch {
+    return record;
+  }
 }
 
 function createBindingsClient(publicKey?: string): EscrowBindingsClient {
@@ -220,18 +297,43 @@ export async function fetchEscrowById(
   if (assembled.result.isErr()) {
     return null;
   }
-  return mapChainEscrowToRecord(id, assembled.result.unwrap());
+  return attachTokenMetadata(
+    mapChainEscrowToRecord(id, assembled.result.unwrap())
+  );
 }
 
 export async function fetchMyEscrows(
   walletAddress: string
 ): Promise<EscrowRecord[]> {
   const client = createBindingsClient(walletAddress);
-  return scanEscrowsInBatches(async (id) => {
+  const records = await scanEscrowsInBatches(async (id) => {
     const assembled = await client.get_escrow({ id });
     if (assembled.result.isErr()) return null;
     return mapChainEscrowToRecord(id, assembled.result.unwrap());
   }, walletAddress);
+  return Promise.all(records.map((record) => attachTokenMetadata(record)));
+}
+
+async function simulateTokenMethod(
+  tokenAddress: string,
+  method: "decimals" | "symbol"
+): Promise<unknown> {
+  const server = new StellarRpc.Server(TESTNET_RPC_URL);
+  const source = new Account(DUMMY_SOURCE_ACCOUNT, "0");
+  const contract = new Contract(tokenAddress);
+  const tx = new TransactionBuilder(source, {
+    fee: "100",
+    networkPassphrase: Networks.TESTNET,
+  })
+    .addOperation(contract.call(method))
+    .setTimeout(30)
+    .build();
+
+  const sim = await server.simulateTransaction(tx);
+  if (!StellarRpc.Api.isSimulationSuccess(sim) || !sim.result) {
+    throw new Error(`Token ${method}() simulation failed.`);
+  }
+  return scValToNative(sim.result.retval);
 }
 
 /**

@@ -21,6 +21,7 @@ import {
   fetchEscrowById,
   fetchMyEscrows,
   fetchTokenBalance,
+  fetchTokenMetadata,
   mapContractError,
   submitCreateEscrow,
   submitEscrowAction,
@@ -455,6 +456,9 @@ export function App() {
         toast={toast}
         initialDeadlinePickerOpen={previewState === "picker"}
         onFetchTokenBalance={useDevFixtures ? undefined : fetchTokenBalance}
+        onFetchTokenMetadata={
+          useDevFixtures ? undefined : fetchTokenMetadata
+        }
         onToggleTheme={toggleTheme}
         onNavigate={navigateNav}
         onConnectWallet={wallet.connect}

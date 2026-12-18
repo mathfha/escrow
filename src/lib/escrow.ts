@@ -52,7 +52,7 @@ export interface EscrowRecord {
   seller: string;
   token: string;
   tokenSymbol: string;
-  tokenDecimals: number;
+  tokenDecimals: number | null;
   amount: bigint;
   deadline: bigint; // Unix timestamp (detik)
   status: EscrowStatus;

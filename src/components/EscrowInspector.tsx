@@ -1,8 +1,8 @@
 import { getUserRole, type EscrowRecord } from "../lib/escrow";
 import {
   formatDeadline,
+  formatEscrowAmount,
   formatEscrowId,
-  formatTokenAmount,
   isDeadlinePassed,
 } from "../lib/format";
 import { Address } from "./Address";
@@ -65,11 +65,7 @@ export function EscrowInspector({
             {formatEscrowId(escrow.id)}
           </p>
           <p className="mt-1.5 font-serif text-[30px] leading-[1.05] font-light tracking-[-0.02em] tabular-nums text-text">
-            {formatTokenAmount(
-              escrow.amount,
-              escrow.tokenDecimals,
-              escrow.tokenSymbol
-            )}
+            {formatEscrowAmount(escrow)}
           </p>
           <p className="mt-1 font-mono text-[12px] leading-[16px] tabular-nums text-muted">
             Unit terkecil: {escrow.amount.toString()}
@@ -222,7 +218,13 @@ export function LockedSummaryCard({ escrows }: LockedSummaryCardProps) {
   // Hitung total terkunci murni dari baris berstatus Funded menggunakan bigint.
   const totalsByToken = new Map<
     string,
-    { symbol: string; decimals: number; amount: bigint; count: number }
+    {
+      token: string;
+      symbol: string;
+      decimals: number | null;
+      amount: bigint;
+      count: number;
+    }
   >();
 
   for (const item of fundedEscrows) {
@@ -232,6 +234,7 @@ export function LockedSummaryCard({ escrows }: LockedSummaryCardProps) {
       existing.count += 1;
     } else {
       totalsByToken.set(item.token, {
+        token: item.token,
         symbol: item.tokenSymbol,
         decimals: item.tokenDecimals,
         amount: item.amount,
@@ -263,11 +266,15 @@ export function LockedSummaryCard({ escrows }: LockedSummaryCardProps) {
         <ul className="divide-y divide-moss-border">
           {entries.map((entry) => (
             <li
-              key={entry.symbol}
+              key={entry.token}
               className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0"
             >
               <span className="pixel-display-dark text-[28px] leading-[1.1] font-bold tabular-nums text-[#09080C] sm:text-[32px]">
-                {formatTokenAmount(entry.amount, entry.decimals, entry.symbol)}
+                {formatEscrowAmount({
+                  amount: entry.amount,
+                  tokenDecimals: entry.decimals,
+                  tokenSymbol: entry.symbol,
+                })}
               </span>
               <span className="font-mono text-[12px] leading-[18px] font-bold uppercase tracking-[0.05em] text-[#2B081B]">
                 {entry.count} active {entry.symbol}{" "}

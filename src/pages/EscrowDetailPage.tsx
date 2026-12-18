@@ -14,9 +14,9 @@ import { getUserRole, type EscrowRecord, type TxPhase } from "../lib/escrow";
 import { getNextStepGuidance } from "../lib/escrowGroups";
 import {
   formatDeadline,
+  formatEscrowAmount,
   formatEscrowId,
   formatRelativeDeadline,
-  formatTokenAmount,
   isDeadlinePassed,
 } from "../lib/format";
 import type { WalletStatus } from "../lib/wallet";
@@ -234,11 +234,7 @@ export function EscrowDetailPage({
                       {formatEscrowId(escrow.id)}
                     </p>
                     <h1 className="pixel-display mt-2 text-[30px] leading-[1.1] font-bold tabular-nums text-text sm:text-[38px]">
-                      {formatTokenAmount(
-                        escrow.amount,
-                        escrow.tokenDecimals,
-                        escrow.tokenSymbol
-                      )}
+                      {formatEscrowAmount(escrow)}
                     </h1>
                     <p className="mt-2 font-mono text-[12px] tabular-nums text-muted">
                       Smallest unit: {escrow.amount.toString()}
@@ -262,11 +258,7 @@ export function EscrowDetailPage({
                       </p>
                       <p className="text-muted">
                         Buyer locked{" "}
-                        {formatTokenAmount(
-                          escrow.amount,
-                          escrow.tokenDecimals,
-                          escrow.tokenSymbol
-                        )}
+                        {formatEscrowAmount(escrow)}
                         .
                       </p>
                     </div>

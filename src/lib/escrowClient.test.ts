@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { TESTNET_TOKENS, type EscrowRecord } from "./escrow";
 import {
+  attachTokenMetadata,
+  fetchTokenMetadata,
   mapChainEscrowToRecord,
   mapContractError,
+  readTokenMetadata,
   scanEscrowsInBatches,
 } from "./escrowClient";
 
@@ -50,6 +53,110 @@ describe("mapChainEscrowToRecord", () => {
     expect(record.tokenDecimals).toBe(7);
     expect(record.amount).toBe(10_000_000n);
     expect(record.status).toBe("Funded");
+  });
+
+  it("does not assume metadata for an unknown token contract", () => {
+    const record = mapChainEscrowToRecord(2n, {
+      buyer: "GDMMMU4EOQB6DLEGKZKIP4YMAZREQGIEXKBCLJ6CZTIJOLCJCT3FDMEG",
+      seller: "GB2X3GWIBUJ3REPYPFOWQ7XVU2EPDE4K65NZD4E6JHNUXANG7OBSUWBT",
+      token: `C${"A".repeat(55)}`,
+      amount: 10_000_000n,
+      deadline: 2_000_000_000n,
+      status: { tag: "Funded", values: undefined },
+    });
+
+    expect(record.tokenSymbol).toBe("Unknown token");
+    expect(record.tokenDecimals).toBeNull();
+  });
+});
+
+describe("token metadata", () => {
+  it.each([6, 8, 18])("reads SEP-41 symbol and %i decimals", async (decimals) => {
+    const readOnlyCall = vi.fn(
+      async (_address: string, method: "decimals" | "symbol") =>
+        method === "decimals" ? decimals : "CUSTOM"
+    );
+
+    await expect(
+      readTokenMetadata(`C${"B".repeat(55)}`, readOnlyCall)
+    ).resolves.toEqual({
+      address: `C${"B".repeat(55)}`,
+      symbol: "CUSTOM",
+      decimals,
+    });
+    expect(readOnlyCall).toHaveBeenCalledWith(
+      `C${"B".repeat(55)}`,
+      "decimals"
+    );
+    expect(readOnlyCall).toHaveBeenCalledWith(`C${"B".repeat(55)}`, "symbol");
+  });
+
+  it("rejects invalid decimals and empty symbols", async () => {
+    const address = `C${"C".repeat(55)}`;
+    await expect(
+      readTokenMetadata(address, async (_address, method) =>
+        method === "decimals" ? 39 : "CUSTOM"
+      )
+    ).rejects.toThrow(/unsupported decimals/i);
+    await expect(
+      readTokenMetadata(address, async (_address, method) =>
+        method === "decimals" ? 7 : "  "
+      )
+    ).rejects.toThrow(/empty symbol/i);
+  });
+
+  it("caches metadata by token address and retries failed metadata reads", async () => {
+    const address = `C${"D".repeat(55)}`;
+    const readOnlyCall = vi.fn(
+      async (_address: string, method: "decimals" | "symbol") =>
+        method === "decimals" ? 8 : "CACHED"
+    );
+
+    await fetchTokenMetadata(address, readOnlyCall);
+    await fetchTokenMetadata(address, vi.fn());
+    expect(readOnlyCall).toHaveBeenCalledTimes(2);
+
+    const retryAddress = `C${"E".repeat(55)}`;
+    await expect(
+      fetchTokenMetadata(retryAddress, async () => {
+        throw new Error("temporary RPC error");
+      })
+    ).rejects.toThrow("temporary RPC error");
+    await expect(
+      fetchTokenMetadata(retryAddress, async (_address, method) =>
+        method === "decimals" ? 18 : "RETRY"
+      )
+    ).resolves.toMatchObject({ symbol: "RETRY", decimals: 18 });
+  });
+
+  it("attaches valid metadata and leaves failed metadata explicitly unknown", async () => {
+    const record = mapChainEscrowToRecord(3n, {
+      buyer: "GDMMMU4EOQB6DLEGKZKIP4YMAZREQGIEXKBCLJ6CZTIJOLCJCT3FDMEG",
+      seller: "GB2X3GWIBUJ3REPYPFOWQ7XVU2EPDE4K65NZD4E6JHNUXANG7OBSUWBT",
+      token: `C${"F".repeat(55)}`,
+      amount: 1_000_000_000_000_000_000n,
+      deadline: 2_000_000_000n,
+      status: { tag: "Funded", values: undefined },
+    });
+
+    await expect(
+      attachTokenMetadata(record, async (address) => ({
+        address,
+        symbol: "EIGHTEEN",
+        decimals: 18,
+      }))
+    ).resolves.toMatchObject({
+      tokenSymbol: "EIGHTEEN",
+      tokenDecimals: 18,
+    });
+    await expect(
+      attachTokenMetadata(record, async () => {
+        throw new Error("metadata read failed");
+      })
+    ).resolves.toMatchObject({
+      tokenSymbol: "Unknown token",
+      tokenDecimals: null,
+    });
   });
 });
 

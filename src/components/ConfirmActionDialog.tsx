@@ -1,6 +1,10 @@
 import { useEffect, useRef } from "react";
 import type { EscrowRecord } from "../lib/escrow";
-import { formatEscrowId, formatTokenAmount, truncateAddress } from "../lib/format";
+import {
+  formatEscrowAmount,
+  formatEscrowId,
+  truncateAddress,
+} from "../lib/format";
 import { Button } from "./Button";
 import type { EscrowActionKind } from "./EscrowInspector";
 
@@ -143,11 +147,7 @@ export function ConfirmActionDialog({
           <div className="flex items-baseline justify-between gap-3 py-2.5">
             <dt className="text-muted">Amount</dt>
             <dd className="font-mono font-medium tabular-nums text-text">
-              {formatTokenAmount(
-                escrow.amount,
-                escrow.tokenDecimals,
-                escrow.tokenSymbol
-              )}
+              {formatEscrowAmount(escrow)}
             </dd>
           </div>
           <div className="flex items-baseline justify-between gap-3 py-2.5">

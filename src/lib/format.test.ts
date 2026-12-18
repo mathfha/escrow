@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getCounterparty, getUserRole } from "./escrow";
 import {
   formatDeadline,
+  formatEscrowAmount,
   formatEscrowId,
   formatRawDecimalInput,
   formatRelativeDeadline,
@@ -24,6 +25,30 @@ describe("formatTokenAmount (bigint)", () => {
     expect(
       formatTokenAmount(90_071_992_547_409_930_000_000n, 7, "USDC")
     ).toBe("9,007,199,254,740,993.00 USDC");
+  });
+
+  it("uses the supplied token precision and refuses unknown precision", () => {
+    expect(
+      formatEscrowAmount({
+        amount: 10_000_000n,
+        tokenDecimals: 6,
+        tokenSymbol: "SIX",
+      })
+    ).toBe("10.00 SIX");
+    expect(
+      formatEscrowAmount({
+        amount: 1_000_000_000_000_000_000n,
+        tokenDecimals: 18,
+        tokenSymbol: "EIGHTEEN",
+      })
+    ).toBe("1.00 EIGHTEEN");
+    expect(
+      formatEscrowAmount({
+        amount: 10_000_000n,
+        tokenDecimals: null,
+        tokenSymbol: "Unknown token",
+      })
+    ).toBe("Amount unavailable (token metadata unavailable)");
   });
 });
 

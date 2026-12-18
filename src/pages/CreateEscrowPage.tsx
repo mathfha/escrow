@@ -14,6 +14,7 @@ import {
   XLM_FEE_RESERVE_STROOPS,
   XLM_TESTNET_ADDRESS,
   type CreateEscrowInput,
+  type TokenMeta,
   type TxPhase,
 } from "../lib/escrow";
 import {
@@ -66,6 +67,7 @@ export interface CreateEscrowPageProps {
     tokenAddress: string,
     ownerAddress: string
   ) => Promise<bigint | null>;
+  onFetchTokenMetadata?: (tokenAddress: string) => Promise<TokenMeta>;
   onToggleTheme: () => void;
   onNavigate: (route: ActiveNavRoute) => void;
   onConnectWallet: () => void;
@@ -91,6 +93,7 @@ export function CreateEscrowPage({
   toast,
   initialDeadlinePickerOpen = false,
   onFetchTokenBalance,
+  onFetchTokenMetadata,
   onToggleTheme,
   onNavigate,
   onConnectWallet,
@@ -107,6 +110,12 @@ export function CreateEscrowPage({
     defaultToken.address
   );
   const [customTokenAddress, setCustomTokenAddress] = useState("");
+  const [customTokenMetadata, setCustomTokenMetadata] =
+    useState<TokenMeta | null>(null);
+  const [isLoadingTokenMetadata, setIsLoadingTokenMetadata] = useState(false);
+  const [tokenMetadataError, setTokenMetadataError] = useState<string | null>(
+    null
+  );
   const [amount, setAmount] = useState("");
   const [deadline, setDeadline] = useState("");
   const [errors, setErrors] = useState<CreateFormErrors>({});
@@ -124,28 +133,86 @@ export function CreateEscrowPage({
   const activeTokenAddress = isCustomToken
     ? customTokenAddress.trim()
     : (selectedPreset?.address ?? defaultToken.address);
-  const activeTokenSymbol = isCustomToken
-    ? "TOKEN"
-    : (selectedPreset?.symbol ?? defaultToken.symbol);
-  const activeTokenDecimals = selectedPreset?.decimals ?? 7;
+  const activeTokenMetadata =
+    selectedPreset ??
+    (customTokenMetadata?.address === activeTokenAddress
+      ? customTokenMetadata
+      : null);
+  const activeTokenSymbol =
+    activeTokenMetadata?.symbol ??
+    (isCustomToken ? "Custom token" : defaultToken.symbol);
+  const activeTokenDecimals = activeTokenMetadata?.decimals ?? null;
+
+  useEffect(() => {
+    if (!isCustomToken || !activeTokenAddress) {
+      setCustomTokenMetadata(null);
+      setIsLoadingTokenMetadata(false);
+      setTokenMetadataError(null);
+      return;
+    }
+
+    setCustomTokenMetadata(null);
+    setTokenMetadataError(null);
+    if (!isValidContractId(activeTokenAddress)) {
+      setIsLoadingTokenMetadata(false);
+      return;
+    }
+    if (!onFetchTokenMetadata) {
+      setIsLoadingTokenMetadata(false);
+      setTokenMetadataError("Token metadata is unavailable in preview mode.");
+      return;
+    }
+
+    let active = true;
+    setIsLoadingTokenMetadata(true);
+    onFetchTokenMetadata(activeTokenAddress)
+      .then((metadata) => {
+        if (!active) return;
+        if (metadata.address !== activeTokenAddress) {
+          throw new Error(
+            "Token metadata response did not match the selected token."
+          );
+        }
+        setCustomTokenMetadata(metadata);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setTokenMetadataError(
+          err instanceof Error
+            ? err.message
+            : "Could not read token metadata."
+        );
+      })
+      .finally(() => {
+        if (active) setIsLoadingTokenMetadata(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isCustomToken, activeTokenAddress, onFetchTokenMetadata]);
 
   useEffect(() => {
     if (!walletAddress || isWrongNetwork) {
       setTokenBalance(null);
+      setIsLoadingBalance(false);
       return;
     }
 
     if (activeTokenAddress === XLM_TESTNET_ADDRESS && xlmBalance !== null) {
       setTokenBalance(xlmBalance);
+      setIsLoadingBalance(false);
       return;
     }
 
     if (!onFetchTokenBalance || !isValidContractId(activeTokenAddress)) {
       setTokenBalance(null);
+      setIsLoadingBalance(false);
       return;
     }
 
     let active = true;
+    setTokenBalance(null);
     setIsLoadingBalance(true);
     onFetchTokenBalance(activeTokenAddress, walletAddress)
       .then((bal) => {
@@ -170,7 +237,10 @@ export function CreateEscrowPage({
   ]);
 
   const amountPreview = useMemo(
-    () => parseTokenAmount(amount, activeTokenDecimals),
+    () =>
+      activeTokenDecimals === null
+        ? null
+        : parseTokenAmount(amount, activeTokenDecimals),
     [amount, activeTokenDecimals]
   );
 
@@ -190,11 +260,16 @@ export function CreateEscrowPage({
   }, [tokenBalance, activeTokenAddress]);
 
   const exceedsBalance =
-    amountPreview.ok &&
+    amountPreview?.ok === true &&
     tokenBalance !== null &&
     amountPreview.value > tokenBalance;
 
-  const submitDisabled = isWrongNetwork || !walletAddress || isSubmitting;
+  const submitDisabled =
+    isWrongNetwork ||
+    !walletAddress ||
+    isSubmitting ||
+    activeTokenMetadata === null ||
+    isLoadingTokenMetadata;
 
   function clearFieldError(field: keyof CreateFormErrors) {
     setErrors((prev) => {
@@ -206,11 +281,22 @@ export function CreateEscrowPage({
   }
 
   function validateStep(targetStep: WizardStep): boolean {
+    if (targetStep >= 2 && activeTokenDecimals === null) {
+      setErrors({
+        tokenAddress:
+          tokenMetadataError ??
+          (isLoadingTokenMetadata
+            ? "Loading token metadata…"
+            : "Enter a valid token contract ID to load its metadata."),
+      });
+      return false;
+    }
+
     const full = validateCreateForm(
       {
         seller,
         tokenAddress: activeTokenAddress,
-        tokenDecimals: activeTokenDecimals,
+        tokenDecimals: activeTokenDecimals ?? 0,
         amount,
         deadline,
       },
@@ -271,7 +357,13 @@ export function CreateEscrowPage({
   }
 
   function handleFillMax() {
-    if (maxSpendable === null || maxSpendable <= 0n) return;
+    if (
+      maxSpendable === null ||
+      maxSpendable <= 0n ||
+      activeTokenDecimals === null
+    ) {
+      return;
+    }
     setAmount(formatRawDecimalInput(maxSpendable, activeTokenDecimals));
     clearFieldError("amount");
   }
@@ -282,6 +374,15 @@ export function CreateEscrowPage({
 
     if (step < 4) {
       handleNextStep();
+      return;
+    }
+
+    if (activeTokenDecimals === null) {
+      setErrors({
+        tokenAddress:
+          tokenMetadataError ?? "Token metadata must load before submitting.",
+      });
+      setStep(2);
       return;
     }
 
@@ -332,7 +433,7 @@ export function CreateEscrowPage({
       step: 2,
       label: "Asset & amount",
       caption: `Token & lock amount`,
-      valuePreview: amountPreview.ok
+      valuePreview: amountPreview?.ok && activeTokenDecimals !== null
         ? formatTokenAmount(
             amountPreview.value,
             activeTokenDecimals,
@@ -558,6 +659,7 @@ export function CreateEscrowPage({
                         aria-describedby="token-select-desc"
                         onChange={(event) => {
                           setTokenSelection(event.target.value);
+                          setAmount("");
                           clearFieldError("tokenAddress");
                         }}
                         className={`${getInputClassName(Boolean(errors.tokenAddress))} appearance-none pr-9`}
@@ -608,17 +710,33 @@ export function CreateEscrowPage({
                         aria-invalid={Boolean(errors.tokenAddress)}
                         onChange={(event) => {
                           setCustomTokenAddress(event.target.value);
+                          setAmount("");
                           clearFieldError("tokenAddress");
                         }}
                         className={`mt-2 ${getInputClassName(Boolean(errors.tokenAddress))}`}
                       />
+                    )}
+                    {isCustomToken && isLoadingTokenMetadata && (
+                      <p role="status" className="mt-1.5 text-[12px] text-muted">
+                        Loading token metadata…
+                      </p>
+                    )}
+                    {isCustomToken && tokenMetadataError && (
+                      <p role="alert" className="mt-1.5 text-[12px] text-danger">
+                        {tokenMetadataError}
+                      </p>
+                    )}
+                    {isCustomToken && activeTokenMetadata && (
+                      <p className="mt-1.5 text-[12px] text-muted">
+                        {activeTokenMetadata.symbol} · {activeTokenMetadata.decimals} decimals
+                      </p>
                     )}
                   </FormField>
 
                   <FormField
                     id="escrow-amount"
                     label={`Amount (${activeTokenSymbol})`}
-                    helper={`Use a period (.) for decimals (max ${activeTokenDecimals} places).`}
+                    helper={`Use a period (.) for decimals (max ${activeTokenDecimals ?? "—"} places).`}
                     error={errors.amount}
                   >
                     <div className="flex items-center gap-2">
@@ -655,7 +773,7 @@ export function CreateEscrowPage({
                       <span className="font-mono tabular-nums text-muted">
                         {isLoadingBalance
                           ? "Loading balance…"
-                          : tokenBalance !== null
+                          : tokenBalance !== null && activeTokenDecimals !== null
                             ? `Balance: ${formatTokenAmount(tokenBalance, activeTokenDecimals, activeTokenSymbol)}`
                             : "Balance unavailable"}
                       </span>
@@ -784,7 +902,7 @@ export function CreateEscrowPage({
                         Amount
                       </dt>
                       <dd className="font-mono font-bold tabular-nums text-text">
-                        {amountPreview.ok
+                        {amountPreview?.ok && activeTokenDecimals !== null
                           ? formatTokenAmount(
                               amountPreview.value,
                               activeTokenDecimals,
@@ -875,7 +993,9 @@ export function CreateEscrowPage({
               <div className="border-b border-moss-border pb-4">
                 <p className="y2k-pill-white">Escrow summary</p>
                 <p className="pixel-display-dark mt-3 text-[28px] leading-[1.1] font-bold tabular-nums text-[#09080C] sm:text-[32px]">
-                  {amountPreview.ok
+                  {activeTokenDecimals === null
+                    ? "Amount unavailable until token metadata loads"
+                    : amountPreview?.ok
                     ? formatTokenAmount(
                         amountPreview.value,
                         activeTokenDecimals,
@@ -884,7 +1004,11 @@ export function CreateEscrowPage({
                     : `0.00 ${activeTokenSymbol}`}
                 </p>
                 <p className="mt-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] tabular-nums text-[#2B081B]">
-                  Asset: {activeTokenSymbol} ({activeTokenDecimals} decimals)
+                  Asset: {activeTokenSymbol} (
+                  {activeTokenDecimals === null
+                    ? "metadata unavailable"
+                    : `${activeTokenDecimals} decimals`}
+                  )
                 </p>
               </div>
 

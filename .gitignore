@@ -11,6 +11,8 @@ contracts/*/test_snapshots/
 # Local AI agent skills, planning docs & local demo videos
 .agents/
 /docs/
+!/docs/
+!/docs/TASKS.md
 /videos/
 
 # OS & editor files

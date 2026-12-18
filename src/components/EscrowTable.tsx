@@ -1,8 +1,8 @@
 import { getCounterparty, getUserRole, type EscrowRecord } from "../lib/escrow";
 import {
   formatDeadline,
+  formatEscrowAmount,
   formatEscrowId,
-  formatTokenAmount,
 } from "../lib/format";
 import { Address } from "./Address";
 import { Button } from "./Button";
@@ -145,11 +145,7 @@ export function EscrowTable({
                 role="cell"
                 className="col-span-2 pt-0.5 font-mono text-[16px] leading-[22px] font-medium whitespace-nowrap tabular-nums text-text md:order-4 md:col-span-1 md:pt-0 md:text-right md:text-[14px] md:leading-[20px]"
               >
-                {formatTokenAmount(
-                  escrow.amount,
-                  escrow.tokenDecimals,
-                  escrow.tokenSymbol
-                )}
+                {formatEscrowAmount(escrow)}
               </div>
 
               <div role="cell" className="min-w-0 md:order-3">

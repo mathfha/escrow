@@ -60,6 +60,21 @@ export function formatTokenAmount(
   return symbol ? `${signed} ${symbol}` : signed;
 }
 
+export function formatEscrowAmount(escrow: {
+  amount: bigint;
+  tokenDecimals: number | null;
+  tokenSymbol: string;
+}): string {
+  if (escrow.tokenDecimals === null) {
+    return "Amount unavailable (token metadata unavailable)";
+  }
+  return formatTokenAmount(
+    escrow.amount,
+    escrow.tokenDecimals,
+    escrow.tokenSymbol
+  );
+}
+
 /**
  * Format Unix timestamp (detik, `bigint`) menjadi format ringkas Indonesia:
  * `20 Des 2026, 14:00`
